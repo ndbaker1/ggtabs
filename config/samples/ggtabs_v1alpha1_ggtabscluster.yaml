@@ -17,7 +17,15 @@ spec:
       repo: unsloth/Qwen3-0.6B-GGUF
       file: Qwen3-0.6B-Q4_K_M.gguf
     # Anything else is passed straight through.
-    # args: ["--gpu-layers", "99"]
+    args:
+      - "-np"
+      - "1"
+      - "--gpu-layers"
+      - "99"
+      - "--ctx-size"
+      - "512"
+      - "-ub"
+      - "128"
     # env: [{name: LLAMA_ARG_CTX_SIZE, value: "4096"}]
     resources:
       limits:

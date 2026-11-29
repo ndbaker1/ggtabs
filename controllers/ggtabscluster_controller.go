@@ -407,9 +407,6 @@ func (r *GgtabsClusterReconciler) inferenceGatewayPodSpec(cluster *ggtabsv1alpha
 		"-m", modelPath,
 		"--host", "0.0.0.0",
 		"--port", strconv.Itoa(gw.Port),
-		"--gpu-layers", "99",
-		"-np", "1",
-		"--ctx-size", "2048",
 	}
 	if rpcEndpoint != "" {
 		llamaArgs = append(llamaArgs, "--rpc", rpcEndpoint, "--device", rpcDevices(rpcEndpoint))

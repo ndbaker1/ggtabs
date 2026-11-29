@@ -30,9 +30,6 @@ Users currently get (1) from `status.nodeUrl` and (2) from
 | Backends | DaemonSet + headless Service `ggml-rpc` | one `ggml-rpc-server` per tab |
 | Upstream tool | `tabc` — **never renamed** | `tabc run`, `tabc://`, RuntimeClass `tab` keep the name; there is no `tabc-node` or `TabcNode` of ours any more |
 
-Repo path is `/home/ramen/workspace/tabs` and stays that way; only the project
-renamed.
-
 ## Architecture
 
 Three planes, deployed separately on purpose:
