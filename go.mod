@@ -5,7 +5,7 @@ go 1.23.0
 require (
 	github.com/gin-gonic/gin v1.10.0
 	github.com/go-logr/logr v1.4.2
-	github.com/gorilla/websocket v1.5.0
+	github.com/gorilla/websocket v1.5.3
 	golang.org/x/sys v0.21.0
 	k8s.io/api v0.31.0
 	k8s.io/apimachinery v0.31.0
