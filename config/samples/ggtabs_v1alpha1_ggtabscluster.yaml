@@ -1,24 +1,12 @@
 apiVersion: ggtabs.example.com/v1alpha1
 kind: GgtabsCluster
 metadata:
-  name: ggtabs-cluster-sample
+  name: ggtabs-demo
   namespace: default
 spec:
-  tabcNode:
-    image: evilfreelancer/llama.cpp-rpc:b12631
-    replicas: 1
-    rpcPort: 50052
-    proxyPort: 8080
-    memory: 2048
-    threads: 16
-    gpuLayers: 99
-    resources:
-      limits:
-        cpu: "2"
-        memory: "4Gi"
-      requests:
-        cpu: "1"
-        memory: "2Gi"
+  # Where the nodes come from is not here: browsers join at status.nodeUrl
+  # and become Kubernetes nodes; the ggml RPC servers they run are the
+  # gateway's backends.
   inferenceGateway:
     image: evilfreelancer/llama.cpp-rpc:b12631
     replicas: 1

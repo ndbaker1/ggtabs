@@ -1,0 +1,98 @@
+# The kubelet of every tab at once. It runs on the cluster's own nodes
+# (never on a tab, which is what the node affinity below says) and
+# makes a namespace and an address on the node's pod network for each
+# pod that is scheduled onto a tab.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ggtabs-agent
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: ggtabs-agent
+  template:
+    metadata:
+      labels:
+        app: ggtabs-agent
+    spec:
+      serviceAccountName: ggtabs-agent
+      hostNetwork: true
+      hostPID: true
+      dnsPolicy: ClusterFirstWithHostNet
+      # A network namespace per pod, a veth, and the CNI plugins: what a
+      # kubelet does with root.
+      priorityClassName: system-node-critical
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: ggtabs.dev/tab
+                    operator: DoesNotExist
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: agent
+          image: IMAGE
+          command: ["/ggtabs-agent"]
+          args:
+            - --listen=:8090
+            - --address=$(NODE_IP)
+            - --state=/var/lib/ggtabs-agent
+            - --cni-config=/etc/cni/net.d/10-kindnet.conflist
+            # What one tab lends to the cluster. A guest is a wasm32 process:
+            # 4Gi is its hard ceiling, and a browser on a laptop is killed
+            # well before that, so a tab is kept at 2Gi and one core.
+            - --node-memory=2Gi
+            - --node-cpu=1
+          env:
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          securityContext:
+            # The image's default user is the tabc one; a kubelet needs
+            # root: it makes namespaces and reads the node's CNI config.
+            runAsUser: 0
+            runAsNonRoot: false
+            privileged: true
+          ports:
+            - name: page
+              containerPort: 8090
+          volumeMounts:
+            - {name: cni-config, mountPath: /etc/cni/net.d, readOnly: true}
+            - {name: cni-bin, mountPath: /opt/cni/bin, readOnly: true}
+            - {name: cni-ipam, mountPath: /run/cni-ipam-state}
+            - {name: netns, mountPath: /run/netns, mountPropagation: Bidirectional}
+            - {name: netns-etc, mountPath: /etc/netns}
+            - {name: state, mountPath: /var/lib/ggtabs-agent}
+      volumes:
+        - name: cni-config
+          hostPath: {path: /etc/cni/net.d}
+        - name: cni-bin
+          hostPath: {path: /opt/cni/bin}
+        - name: cni-ipam
+          hostPath: {path: /run/cni-ipam-state, type: DirectoryOrCreate}
+        - name: netns
+          hostPath: {path: /run/netns, type: DirectoryOrCreate}
+        - name: netns-etc
+          emptyDir: {}
+        - name: state
+          hostPath: {path: /var/lib/ggtabs-agent, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ggtabs-agent
+  namespace: default
+spec:
+  selector:
+    app: ggtabs-agent
+  # A tab's page is only served by the agent that owns it, so a browser that
+  # joined through this Service keeps talking to the same one.
+  sessionAffinity: ClientIP
+  ports:
+    - name: page
+      port: 8090
+      targetPort: page

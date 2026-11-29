@@ -1,8 +1,8 @@
-# Single image containing the controller, the front door and the tabc runtime.
+# Single image containing the controller, the node agent and the tabc runtime.
 #
-# The controller Deployment runs it with command ["/manager"]; the front door
-# (a sidecar of the tabc-node pod) with ["/frontdoor"].
-# Managed tabc-node Deployments run it with the default entrypoint (/entrypoint.sh).
+# The controller Deployment runs it with command ["/manager"]; the node agent
+# (cmd/ggtabs-agent) with ["/ggtabs-agent"], which is also its default role.
+# A tab's container is started by the agent, inside the pod's namespace.
 #
 # tabc v1.1.0 release binaries ship with assets embedded, so no Nix needed.
 
@@ -18,7 +18,7 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /manager ./cmd/manager && \
-    CGO_ENABLED=0 go build -ldflags="-s -w" -o /frontdoor ./cmd/frontdoor
+    CGO_ENABLED=0 go build -ldflags="-s -w" -o /ggtabs-agent ./cmd/ggtabs-agent
 
 # ---------------------------------------------------------------------------
 # Stage 2: fetch the tabc release binary (embedded page/wasm assets)
@@ -37,25 +37,26 @@ RUN apk add --no-cache curl tar && \
 # ---------------------------------------------------------------------------
 FROM debian:bookworm-slim
 
+# iproute2 is the agent's: pods in tabs get a network namespace of their
+# own, and tabc runs inside it.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates && \
+    apt-get install -y --no-install-recommends ca-certificates iproute2 && \
     rm -rf /var/lib/apt/lists/*
 
-# Non-root user shared by both roles; owns the tabc state dirs.
+# Non-root user the agent runs as; owns the tabc state dirs it uses.
 RUN useradd -m -u 1000 tabc && \
-    mkdir -p /var/lib/tabc-node /var/cache/tabc && \
-    chown -R tabc:tabc /var/lib/tabc-node /var/cache/tabc
+    mkdir -p /var/lib/ggtabs-agent /var/cache/tabc && \
+    chown -R tabc:tabc /var/lib/ggtabs-agent /var/cache/tabc
 
 COPY --from=gobuilder /manager /manager
-COPY --from=gobuilder /frontdoor /frontdoor
+COPY --from=gobuilder /ggtabs-agent /ggtabs-agent
 COPY --from=tabc /tmp/tabc-linux-amd64/tabc /usr/local/bin/tabc
 COPY --from=tabc /tmp/tabc-linux-amd64/tocker /usr/local/bin/tocker
-COPY cmd/tabc-node/entrypoint.sh /entrypoint.sh
 
-RUN chmod +x /manager /frontdoor /usr/local/bin/tabc /usr/local/bin/tocker /entrypoint.sh
+RUN chmod +x /manager /ggtabs-agent /usr/local/bin/tabc /usr/local/bin/tocker
 
 USER 1000:1000
 WORKDIR /home/tabc
 
-# Default role: tabc-node. The controller Deployment overrides command with /manager.
-ENTRYPOINT ["/entrypoint.sh"]
+# A tab node, unless a workload says otherwise.
+ENTRYPOINT ["/ggtabs-agent"]

@@ -20,11 +20,11 @@ spec:
     - jsonPath: .status.conditions[?(@.type=='Ready')].status
       name: Ready
       type: string
-    - jsonPath: .status.inferenceGatewayServiceName
-      name: Inference Gateway
+    - jsonPath: .status.inferenceUrl
+      name: Inference URL
       type: string
-    - jsonPath: .status.tunnelUrl
-      name: Tunnel URL
+    - jsonPath: .status.nodeUrl
+      name: Node URL
       type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
@@ -52,7 +52,10 @@ spec:
           metadata:
             type: object
           spec:
-            description: GgtabsClusterSpec defines the desired state of GgtabsCluster
+            description: |-
+              GgtabsClusterSpec defines the desired state of GgtabsCluster: the model
+              being served, and the front doors it is reached through. Where the nodes
+              come from is not part of it.
             properties:
               inferenceGateway:
                 description: InferenceGateway configuration for the llama-server that
@@ -270,214 +273,6 @@ spec:
                         type: object
                     type: object
                 type: object
-              tabcNode:
-                description: |-
-                  TabcNode configuration for the single tabc pod that runs the supervisor
-                  in BrowserExternal mode. Serves page to browsers; each browser spawns
-                  unkernel guest + ggml-rpc-server. MirrorPorts=true exposes guest port 50052.
-                properties:
-                  env:
-                    description: Additional env vars for RPC server
-                    items:
-                      description: EnvVar represents an environment variable present
-                        in a Container.
-                      properties:
-                        name:
-                          description: Name of the environment variable. Must be a
-                            C_IDENTIFIER.
-                          type: string
-                        value:
-                          description: |-
-                            Variable references $(VAR_NAME) are expanded
-                            using the previously defined environment variables in the container and
-                            any service environment variables. If a variable cannot be resolved,
-                            the reference in the input string will be unchanged. Double $$ are reduced
-                            to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e.
-                            "$$(VAR_NAME)" will produce the string literal "$(VAR_NAME)".
-                            Escaped references will never be expanded, regardless of whether the variable
-                            exists or not.
-                            Defaults to "".
-                          type: string
-                        valueFrom:
-                          description: Source for the environment variable's value.
-                            Cannot be used if value is not empty.
-                          properties:
-                            configMapKeyRef:
-                              description: Selects a key of a ConfigMap.
-                              properties:
-                                key:
-                                  description: The key to select.
-                                  type: string
-                                name:
-                                  default: ""
-                                  description: |-
-                                    Name of the referent.
-                                    This field is effectively required, but due to backwards compatibility is
-                                    allowed to be empty. Instances of this type with an empty value here are
-                                    almost certainly wrong.
-                                    More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                                  type: string
-                                optional:
-                                  description: Specify whether the ConfigMap or its
-                                    key must be defined
-                                  type: boolean
-                              required:
-                              - key
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            fieldRef:
-                              description: |-
-                                Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
-                                spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
-                              properties:
-                                apiVersion:
-                                  description: Version of the schema the FieldPath
-                                    is written in terms of, defaults to "v1".
-                                  type: string
-                                fieldPath:
-                                  description: Path of the field to select in the
-                                    specified API version.
-                                  type: string
-                              required:
-                              - fieldPath
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            resourceFieldRef:
-                              description: |-
-                                Selects a resource of the container: only resources limits and requests
-                                (limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
-                              properties:
-                                containerName:
-                                  description: 'Container name: required for volumes,
-                                    optional for env vars'
-                                  type: string
-                                divisor:
-                                  anyOf:
-                                  - type: integer
-                                  - type: string
-                                  description: Specifies the output format of the
-                                    exposed resources, defaults to "1"
-                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                                  x-kubernetes-int-or-string: true
-                                resource:
-                                  description: 'Required: resource to select'
-                                  type: string
-                              required:
-                              - resource
-                              type: object
-                              x-kubernetes-map-type: atomic
-                            secretKeyRef:
-                              description: Selects a key of a secret in the pod's
-                                namespace
-                              properties:
-                                key:
-                                  description: The key of the secret to select from.  Must
-                                    be a valid secret key.
-                                  type: string
-                                name:
-                                  default: ""
-                                  description: |-
-                                    Name of the referent.
-                                    This field is effectively required, but due to backwards compatibility is
-                                    allowed to be empty. Instances of this type with an empty value here are
-                                    almost certainly wrong.
-                                    More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                                  type: string
-                                optional:
-                                  description: Specify whether the Secret or its key
-                                    must be defined
-                                  type: boolean
-                              required:
-                              - key
-                              type: object
-                              x-kubernetes-map-type: atomic
-                          type: object
-                      required:
-                      - name
-                      type: object
-                    type: array
-                  gpuLayers:
-                    description: 'GPULayers (default: 99)'
-                    type: integer
-                  image:
-                    description: 'Image for the llama.cpp RPC server (default: evilfreelancer/llama.cpp-rpc:b12631)'
-                    type: string
-                  memory:
-                    description: 'Memory in MB (default: 2048)'
-                    type: integer
-                  proxyPort:
-                    description: 'Port for tabc HTTP/WebSocket proxy (default: 8080)'
-                    type: integer
-                  replicas:
-                    description: 'Replicas for the tabc node (default: 1)'
-                    format: int32
-                    type: integer
-                  resources:
-                    description: Resources for the tabc node pods
-                    properties:
-                      claims:
-                        description: |-
-                          Claims lists the names of resources, defined in spec.resourceClaims,
-                          that are used by this container.
-
-                          This is an alpha field and requires enabling the
-                          DynamicResourceAllocation feature gate.
-
-                          This field is immutable. It can only be set for containers.
-                        items:
-                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
-                          properties:
-                            name:
-                              description: |-
-                                Name must match the name of one entry in pod.spec.resourceClaims of
-                                the Pod where this field is used. It makes that resource available
-                                inside a container.
-                              type: string
-                            request:
-                              description: |-
-                                Request is the name chosen for a request in the referenced claim.
-                                If empty, everything from the claim is made available, otherwise
-                                only the result of this request.
-                              type: string
-                          required:
-                          - name
-                          type: object
-                        type: array
-                        x-kubernetes-list-map-keys:
-                        - name
-                        x-kubernetes-list-type: map
-                      limits:
-                        additionalProperties:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        description: |-
-                          Limits describes the maximum amount of compute resources allowed.
-                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-                        type: object
-                      requests:
-                        additionalProperties:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        description: |-
-                          Requests describes the minimum amount of compute resources required.
-                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
-                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
-                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-                        type: object
-                    type: object
-                  rpcPort:
-                    description: 'Port for RPC server (default: 50052)'
-                    type: integer
-                  threads:
-                    description: 'Threads (default: 16)'
-                    type: integer
-                type: object
               tunnel:
                 description: Tunnel configuration for Cloudflare tunnels
                 properties:
@@ -626,22 +421,40 @@ spec:
                 description: InferenceGatewayServiceName is the service name for the
                   Inference Gateway
                 type: string
+              inferenceTunnelServiceName:
+                description: InferenceTunnelServiceName is the service name for the
+                  Inference Gateway tunnel
+                type: string
+              inferenceUrl:
+                description: |-
+                  InferenceURL is the public URL of the Inference Gateway: the OpenAI
+                  endpoints and the llama.cpp web UI (e.g. https://random.trycloudflare.com)
+                type: string
+              modelsPersistent:
+                description: |-
+                  ModelsPersistent says the downloaded model is kept in a claim across
+                  gateway pods, rather than re-downloaded by each one.
+                type: boolean
+              nodeTunnelServiceName:
+                description: NodeTunnelServiceName is the service name for the node
+                  (join page) tunnel
+                type: string
+              nodeUrl:
+                description: |-
+                  NodeURL is the public URL where a browser joins as a node
+                  (e.g. https://other-random.trycloudflare.com)
+                type: string
               observedGeneration:
                 description: ObservedGeneration is the generation observed by the
                   controller
                 format: int64
                 type: integer
-              tabcNodeServiceName:
-                description: TabcNodeServiceName is the service name for the tabc
-                  node
-                type: string
-              tunnelServiceName:
-                description: TunnelServiceName is the service name for the tunnel
-                type: string
-              tunnelUrl:
-                description: TunnelURL is the public URL for quick tunnels (e.g.,
-                  https://random.trycloudflare.com)
-                type: string
+              rpcBackends:
+                description: RPCBackends are the ggml RPC endpoints the gateway was
+                  pinned to
+                items:
+                  type: string
+                type: array
             type: object
         type: object
     served: true

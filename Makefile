@@ -1,7 +1,7 @@
 # Makefile for ggtabs
 #
 # One artifact, two roles. The same image runs the controller (/manager) and the
-# managed tabc-node pods (default entrypoint /entrypoint.sh).
+# managed workloads.
 #
 # Everything here is idempotent: `make quickstart` can be re-run any time to roll
 # out the current state of the repo.
@@ -12,12 +12,12 @@ IMAGE       ?= $(DOCKER_REPO):$(VERSION)
 
 KIND_CLUSTER ?= ggtabs
 NAMESPACE    ?= default
-CLUSTER_NAME ?= ggtabs-cluster-sample
+CLUSTER_NAME ?= ggtabs-demo
 CONTROLLER_GEN_VERSION := v0.16.0
 
-.PHONY: quickstart build push kind deploy undeploy status logs generate test clean help
+.PHONY: quickstart build push kind deploy undeploy status generate test clean help
 
-## Build the single controller + tabc-node image
+## Build the single image (controller, agent, tabc)
 build:
 	@docker build -t $(IMAGE) .
 
@@ -40,9 +40,20 @@ deploy: generate
 		--set image.pullPolicy=IfNotPresent \
 		--wait --timeout 120s
 	@kubectl apply -f config/samples/ggtabs_v1alpha1_ggtabscluster.yaml
+	@kubectl apply -f config/agent/runtimeclass.yaml -f config/agent/rbac.yaml
+	@# The cluster's own DaemonSets (kube-proxy, kindnet) match every node,
+	@# and a tab has room for exactly one pod: keep them off tabs.
+	@for ds in kube-proxy kindnet; do \
+		kubectl -n kube-system patch daemonset $$ds --type=merge -p \
+		'{"spec":{"template":{"spec":{"affinity":{"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"ggtabs.dev/tab","operator":"DoesNotExist"}]}]}}}}}}}' >/dev/null 2>&1 || true; \
+	done
+	@sed "s|IMAGE|$(IMAGE)|" config/agent/daemonset.yaml | kubectl apply -f -
+	@kubectl apply -f config/agent/ggml-rpc.yaml
+	@kubectl rollout restart daemonset/ggtabs-agent -n $(NAMESPACE) >/dev/null
+	@kubectl rollout status daemonset/ggtabs-agent -n $(NAMESPACE) --timeout=120s
 	@kubectl rollout restart deployment/ggtabs -n $(NAMESPACE) >/dev/null
 	@kubectl rollout status deployment/ggtabs -n $(NAMESPACE) --timeout=120s
-	@kubectl delete pods -l app.kubernetes.io/managed-by=ggtabs,app.kubernetes.io/component=tabc-node -n $(NAMESPACE) --ignore-not-found >/dev/null
+	@kubectl delete pods -l app.kubernetes.io/managed-by=ggtabs,app.kubernetes.io/component=inference-gateway -n $(NAMESPACE) --ignore-not-found >/dev/null
 
 ## Build, load into kind, and deploy everything
 quickstart: kind deploy
@@ -58,15 +69,11 @@ status:
 	@kubectl get pods -n $(NAMESPACE) -l app.kubernetes.io/name=ggtabs
 	@kubectl get deployments,services -n $(NAMESPACE) -l app.kubernetes.io/managed-by=ggtabs
 
-## Follow the controller logs
-logs:
-	@kubectl logs -n $(NAMESPACE) -l app.kubernetes.io/name=ggtabs -f
-
 ## Regenerate CRD manifests and deepcopy code
 generate:
 	@which controller-gen >/dev/null 2>&1 || go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION)
 	@controller-gen crd:crdVersions=v1 paths="./api/..." output:crd:artifacts:config=config/crd/bases
-	@controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./api/..."
+	@controller-gen object paths="./api/..."
 	@mkdir -p chart/ggtabs/crds
 	@cp config/crd/bases/ggtabs.example.com_ggtabsclusters.yaml chart/ggtabs/crds/
 

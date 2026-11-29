@@ -34,24 +34,23 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # One image, several roles: the controller is /manager, the agent
+          # (and its tabc) is the image's own entrypoint.
           command: ["/manager"]
-          env:
-            # Single-artifact setup: managed tabc-node pods default to this same image.
-            - name: POD_IMAGE
-              value: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           args:
             - --metrics-bind-address={{ .Values.controller.metricsBindAddress }}
             - --health-probe-bind-address={{ .Values.controller.healthProbeBindAddress }}
             - --leader-elect={{ .Values.controller.leaderElect }}
-            {{- if .Values.controller.watchNamespace }}
-            - --watch-namespace={{ .Values.controller.watchNamespace }}
-            {{- end }}
             {{- if .Values.controller.devMode }}
             - --dev=true
             {{- end }}
-            {{- if .Values.controller.tabcNodeImage }}
-            - --tabc-node-image={{ .Values.controller.tabcNodeImage }}
+            - --node-service={{ .Values.controller.nodeService }}
+            - --node-port={{ .Values.controller.nodePort }}
+            {{- if .Values.controller.nodeNamespace }}
+            - --node-namespace={{ .Values.controller.nodeNamespace }}
             {{- end }}
+            - --rpc-service={{ .Values.controller.rpcService }}
+            - --rpc-port={{ .Values.controller.rpcPort }}
           ports:
             - name: http
               containerPort: 8080

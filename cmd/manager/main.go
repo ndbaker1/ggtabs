@@ -34,19 +34,19 @@ func main() {
 	var enableLeaderElection bool
 	var probeAddr string
 	var devMode bool
-	var tabcNodeImage string
+	var nodeService, nodeNamespace, rpcService string
+	var nodePort, rpcPort int
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8082", "The address the metric endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager.")
 	flag.BoolVar(&devMode, "dev", false, "Run in development mode with Gin debug.")
-	flag.StringVar(&tabcNodeImage, "tabc-node-image", "", "image used for managed tabc-node pods (defaults to $POD_IMAGE, i.e. this controller's own image)")
+	flag.StringVar(&nodeService, "node-service", "ggtabs-agent", "service where browsers join as nodes")
+	flag.StringVar(&nodeNamespace, "node-namespace", "", "namespace of the node service (default: the cluster's own namespace)")
+	flag.IntVar(&nodePort, "node-port", 8090, "port of the node service")
+	flag.StringVar(&rpcService, "rpc-service", "ggml-rpc", "headless service in front of the tab nodes' ggml RPC servers")
+	flag.IntVar(&rpcPort, "rpc-port", 50052, "port of the tab nodes' ggml RPC servers")
 	flag.Parse()
-
-	// Single-artifact default: the controller and tabc-node share one image.
-	if tabcNodeImage == "" {
-		tabcNodeImage = os.Getenv("POD_IMAGE")
-	}
 
 	ctrl.SetLogger(zap.New(zap.UseDevMode(devMode)))
 
@@ -74,7 +74,11 @@ func main() {
 		Client:        mgr.GetClient(),
 		Clientset:     clientset,
 		Scheme:        mgr.GetScheme(),
-		TabcNodeImage: tabcNodeImage,
+		NodeService:   nodeService,
+		NodeNamespace: nodeNamespace,
+		NodePort:      int32(nodePort),
+		RPCService:    rpcService,
+		RPCPort:       int32(rpcPort),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "GgtabsCluster")
 		os.Exit(1)

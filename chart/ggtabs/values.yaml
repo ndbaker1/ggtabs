@@ -20,8 +20,8 @@ podLabels: {}
 
 podSecurityContext:
   runAsNonRoot: true
-  # uid/gid come from the image (user "tabc", uid 1000), which also owns
-  # /var/lib/tabc-node and /var/cache/tabc used by the tabc-node role.
+  # uid/gid come from the image (uid 1000), which also owns
+  # /var/lib/ggtabs-agent and /var/cache/tabc used by the agent.
   fsGroup: 1000
 
 securityContext:
@@ -61,13 +61,15 @@ controller:
   healthProbeBindAddress: ":8081"
   # Enable leader election
   leaderElect: false
-  # Watch namespace (empty = all namespaces)
-  watchNamespace: ""
   # Development mode
   devMode: false
-  # Image used for managed tabc-node Deployments.
-  # Empty means "use this chart's image" (single-artifact default).
-  tabcNodeImage: ""
+  # Where browsers join as nodes (the agent DaemonSet's Service), and the
+  # headless Service in front of the tab nodes' RPC servers.
+  nodeService: ggtabs-agent
+  nodeNamespace: ""
+  nodePort: 8090
+  rpcService: ggml-rpc
+  rpcPort: 50052
 
 # RBAC
 rbac:

@@ -5,52 +5,16 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// GgtabsClusterSpec defines the desired state of GgtabsCluster
+// GgtabsClusterSpec defines the desired state of GgtabsCluster: the model
+// being served, and the front doors it is reached through. Where the nodes
+// come from is not part of it.
 // +kubebuilder:object:generate=true
 type GgtabsClusterSpec struct {
-	// TabcNode configuration for the single tabc pod that runs the supervisor
-	// in BrowserExternal mode. Serves page to browsers; each browser spawns
-	// unkernel guest + ggml-rpc-server. MirrorPorts=true exposes guest port 50052.
-	TabcNode TabcNodeSpec `json:"tabcNode,omitempty"`
-
 	// InferenceGateway configuration for the llama-server that aggregates RPC backends
 	InferenceGateway InferenceGatewaySpec `json:"inferenceGateway"`
 
 	// Tunnel configuration for Cloudflare tunnels
 	Tunnel TunnelSpec `json:"tunnel,omitempty"`
-}
-
-// TabcNodeSpec defines the single tabc pod that runs the supervisor in
-// BrowserExternal mode. Serves page to multiple browsers; each browser spawns
-// its own ggml-rpc-server. Supervisor's MirrorPorts exposes guest port 50052.
-// +kubebuilder:object:generate=true
-type TabcNodeSpec struct {
-	// Image for the llama.cpp RPC server (default: evilfreelancer/llama.cpp-rpc:b12631)
-	Image string `json:"image,omitempty"`
-
-	// Replicas for the tabc node (default: 1)
-	Replicas int32 `json:"replicas,omitempty"`
-
-	// Resources for the tabc node pods
-	Resources corev1.ResourceRequirements `json:"resources,omitempty"`
-
-	// Memory in MB (default: 2048)
-	Memory int `json:"memory,omitempty"`
-
-	// Threads (default: 16)
-	Threads int `json:"threads,omitempty"`
-
-	// GPULayers (default: 99)
-	GPULayers int `json:"gpuLayers,omitempty"`
-
-	// Port for RPC server (default: 50052)
-	RPCPort int `json:"rpcPort,omitempty"`
-
-	// Port for tabc HTTP/WebSocket proxy (default: 8080)
-	ProxyPort int `json:"proxyPort,omitempty"`
-
-	// Additional env vars for RPC server
-	Env []corev1.EnvVar `json:"env,omitempty"`
 }
 
 // InferenceGatewaySpec defines the Inference Gateway deployment (llama-server aggregator)
@@ -93,7 +57,11 @@ type ModelSpec struct {
 	File string `json:"file,omitempty"`
 }
 
-// TunnelSpec defines Cloudflare tunnel configuration
+// TunnelSpec defines the Cloudflare tunnels that expose the two front doors:
+// the page browsers open to become nodes, and the Inference Gateway's OpenAI
+// and web UI endpoints. They are separate tunnels, so that being a node and
+// using a model are separate things.
+//
 // +kubebuilder:object:generate=true
 type TunnelSpec struct {
 	// Enabled (default: false)
@@ -125,14 +93,26 @@ type GgtabsClusterStatus struct {
 	// InferenceGatewayServiceName is the service name for the Inference Gateway
 	InferenceGatewayServiceName string `json:"inferenceGatewayServiceName,omitempty"`
 
-	// TabcNodeServiceName is the service name for the tabc node
-	TabcNodeServiceName string `json:"tabcNodeServiceName,omitempty"`
+	// InferenceTunnelServiceName is the service name for the Inference Gateway tunnel
+	InferenceTunnelServiceName string `json:"inferenceTunnelServiceName,omitempty"`
 
-	// TunnelServiceName is the service name for the tunnel
-	TunnelServiceName string `json:"tunnelServiceName,omitempty"`
+	// NodeTunnelServiceName is the service name for the node (join page) tunnel
+	NodeTunnelServiceName string `json:"nodeTunnelServiceName,omitempty"`
 
-	// TunnelURL is the public URL for quick tunnels (e.g., https://random.trycloudflare.com)
-	TunnelURL string `json:"tunnelUrl,omitempty"`
+	// InferenceURL is the public URL of the Inference Gateway: the OpenAI
+	// endpoints and the llama.cpp web UI (e.g. https://random.trycloudflare.com)
+	InferenceURL string `json:"inferenceUrl,omitempty"`
+
+	// NodeURL is the public URL where a browser joins as a node
+	// (e.g. https://other-random.trycloudflare.com)
+	NodeURL string `json:"nodeUrl,omitempty"`
+
+	// ModelsPersistent says the downloaded model is kept in a claim across
+	// gateway pods, rather than re-downloaded by each one.
+	ModelsPersistent bool `json:"modelsPersistent,omitempty"`
+
+	// RPCBackends are the ggml RPC endpoints the gateway was pinned to
+	RPCBackends []string `json:"rpcBackends,omitempty"`
 
 	// ObservedGeneration is the generation observed by the controller
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
@@ -142,8 +122,8 @@ type GgtabsClusterStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:scope=Namespaced,shortName=ggtabs
 // +kubebuilder:printcolumn:name="Ready",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].status"
-// +kubebuilder:printcolumn:name="Inference Gateway",type="string",JSONPath=".status.inferenceGatewayServiceName"
-// +kubebuilder:printcolumn:name="Tunnel URL",type="string",JSONPath=".status.tunnelUrl"
+// +kubebuilder:printcolumn:name="Inference URL",type="string",JSONPath=".status.inferenceUrl"
+// +kubebuilder:printcolumn:name="Node URL",type="string",JSONPath=".status.nodeUrl"
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp"
 
 // GgtabsCluster is the Schema for the ggtabsclusters API

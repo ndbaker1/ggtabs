@@ -18,11 +18,11 @@ coverage.out
 # Generated manifests
 manifests.yaml
 
-# Ko
-.ko.yaml.local
-
 # Kind
 .kind/
+
+# Local kubeconfig
+.kube/
 
 # models.
 **/*.gguf

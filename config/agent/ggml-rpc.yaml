@@ -1,0 +1,67 @@
+# One ggml-rpc-server per tab. A tab is a node with room for one pod,
+# so a DaemonSet over the tab nodes is exactly "one RPC backend per
+# browser tab" - the scheduler does the bookkeeping, and a tab that
+# closes takes its pod with it and gets a new one when it comes back.
+#
+# The guest in a tab is an emulated aarch64 machine, so the image needs
+# a linux/arm64 variant.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ggml-rpc
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: ggml-rpc
+  template:
+    metadata:
+      labels:
+        app: ggml-rpc
+    spec:
+      runtimeClassName: tab
+      # The DaemonSet controller picks the nodes itself, before the
+      # RuntimeClass admission adds its selector, so the selector is
+      # here too: only tab nodes get a backend.
+      nodeSelector:
+        ggtabs.dev/tab: "true"
+      tolerations:
+        - key: ggtabs.dev/tab
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: ggml-rpc
+          image: evilfreelancer/llama.cpp-rpc:b12631
+          command: ["/app/ggml-rpc-server"]
+          args: ["--host", "0.0.0.0", "--port", "50052"]
+          env:
+            - name: GGML_RPC_DEBUG
+              value: "1"
+          ports:
+            - name: rpc
+              containerPort: 50052
+          # The guest holds a shard of the model and its context: the
+          # memory limit is the guest's RAM, the CPU limit its vCPUs.
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+---
+# A headless Service over the backends: its EndpointSlice is the pool
+# of RPC devices, with one address per tab.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ggml-rpc
+  namespace: default
+spec:
+  clusterIP: None
+  selector:
+    app: ggml-rpc
+  ports:
+    - name: rpc
+      port: 50052
+      targetPort: rpc
