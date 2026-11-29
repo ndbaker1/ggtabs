@@ -1,0 +1,92 @@
+# Default values for ggtabs
+replicaCount: 1
+
+image:
+  repository: ghcr.io/example/ggtabs
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  # uid/gid come from the image (user "tabc", uid 1000), which also owns
+  # /var/lib/tabc-node and /var/cache/tabc used by the tabc-node role.
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8081
+  initialDelaySeconds: 15
+  periodSeconds: 20
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: 8081
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+# Controller manager configuration
+controller:
+  # Metrics bind address
+  metricsBindAddress: ":8082"
+  # Health probe bind address
+  healthProbeBindAddress: ":8081"
+  # Enable leader election
+  leaderElect: false
+  # Watch namespace (empty = all namespaces)
+  watchNamespace: ""
+  # Development mode
+  devMode: false
+  # Image used for managed tabc-node Deployments.
+  # Empty means "use this chart's image" (single-artifact default).
+  tabcNodeImage: ""
+
+# RBAC
+rbac:
+  create: true
+
+# Webhook (not used currently)
+webhook:
+  enabled: false
+
+# Prometheus monitoring
+monitoring:
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

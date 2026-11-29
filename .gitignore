@@ -1,0 +1,28 @@
+# Binaries
+bin/
+manager
+
+# Build artifacts
+*.out
+coverage.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+
+# Generated manifests
+manifests.yaml
+
+# Ko
+.ko.yaml.local
+
+# Kind
+.kind/
+
+# models.
+**/*.gguf

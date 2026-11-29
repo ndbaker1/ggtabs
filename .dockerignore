@@ -1,0 +1,11 @@
+.git
+.cache
+.kube
+.kind
+bin
+specs
+**/*.gguf
+coverage.out
+manifests.yaml
+flake.nix
+flake.lock

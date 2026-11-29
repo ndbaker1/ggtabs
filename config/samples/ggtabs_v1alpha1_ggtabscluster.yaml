@@ -1,0 +1,51 @@
+apiVersion: ggtabs.example.com/v1alpha1
+kind: GgtabsCluster
+metadata:
+  name: ggtabs-cluster-sample
+  namespace: default
+spec:
+  tabcNode:
+    image: evilfreelancer/llama.cpp-rpc:b12631
+    replicas: 1
+    rpcPort: 50052
+    proxyPort: 8080
+    memory: 2048
+    threads: 16
+    gpuLayers: 99
+    resources:
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+      requests:
+        cpu: "1"
+        memory: "2Gi"
+  inferenceGateway:
+    image: evilfreelancer/llama.cpp-rpc:b12631
+    replicas: 1
+    port: 8080
+    embedding: false
+    # Pulled by an init container into an emptyDir shared with llama-server.
+    model:
+      repo: unsloth/Qwen3-0.6B-GGUF
+      file: Qwen3-0.6B-Q4_K_M.gguf
+    # Anything else is passed straight through.
+    # args: ["--gpu-layers", "99"]
+    # env: [{name: LLAMA_ARG_CTX_SIZE, value: "4096"}]
+    resources:
+      limits:
+        cpu: "1"
+        memory: "2Gi"
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+  tunnel:
+    enabled: true
+    quickTunnel: true
+    image: cloudflare/cloudflared:latest
+    resources:
+      limits:
+        cpu: "100m"
+        memory: "128Mi"
+      requests:
+        cpu: "50m"
+        memory: "64Mi"
